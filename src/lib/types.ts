@@ -13,6 +13,8 @@ export type User = {
 export type DonationCategory = "Edible" | "Usable" | "Compost";
 
 export type DonationStatus = "available" | "claimed" | "completed";
+export type FlashDealStatus = "active" | "expired" | "sold_out";
+export type FlashDealContactMethod = "phone" | "whatsapp" | "email";
 
 export type Donation = {
   id: string;
@@ -31,6 +33,33 @@ export type Donation = {
   pickedUpBy?: User;
   createdAt: Date;
   completedAt?: Date;
+};
+
+export type FlashDeal = {
+  id: string;
+  title: string;
+  description: string;
+  category: DonationCategory;
+  originalPrice: number;
+  flashPrice: number;
+  discountPercent: number;
+  suggestedPrice?: number;
+  demandScore?: number;
+  quantity: string;
+  expiresAt: Date;
+  status: FlashDealStatus;
+  vendor: User;
+  contactMethod: FlashDealContactMethod;
+  contactValue: string;
+  imageUrl?: string;
+  modelFeatures?: {
+    originalPrice: number;
+    category: DonationCategory;
+    currentTime: string;
+    timeToExpiryMs: number;
+    totalShelfLifeMs: number;
+  };
+  createdAt: Date;
 };
 
 export type CommunityPost = {

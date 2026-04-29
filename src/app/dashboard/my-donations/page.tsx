@@ -1,3 +1,6 @@
+ "use client";
+
+import { useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -14,16 +17,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { donations } from "@/lib/placeholder-data";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { format } from "date-fns";
 import { Package, Leaf, Heart } from "lucide-react";
+import { useMyDonations } from "@/hooks/use-donations";
+import { useRouter } from "next/navigation";
 
 export default function MyDonationsPage() {
-  const currentUser = useCurrentUser();
-  const myDonations = donations.filter(
-    (d) => d.donor.id === currentUser.id
-  );
+  const router = useRouter();
+  const { user: currentUser, loading } = useCurrentUser();
+  const { donations: myDonations } = useMyDonations(currentUser?.id);
+
+  useEffect(() => {
+    if (!loading && !currentUser) router.replace("/login");
+  }, [currentUser, loading, router]);
+
+  if (!loading && !currentUser) return null;
   
   const totalDonations = myDonations.length;
   const edibleDonations = myDonations.filter(d => d.category === 'Edible').length;

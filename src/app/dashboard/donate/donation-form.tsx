@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
-import { createAndCategorizeDonation } from "./actions";
+import { createAndCategorizeDonation, type FormState } from "./actions";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { format } from "date-fns";
@@ -21,6 +21,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useToast } from "@/hooks/use-toast";
+import { createDonationWithPhotoDataUri } from "@/lib/donations";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -41,7 +44,7 @@ function SubmitButton() {
   );
 }
 
-const initialState = {
+const initialState: FormState = {
   message: "",
 };
 
@@ -69,10 +72,13 @@ const categoryStyles = {
 export function DonationForm() {
   const [state, formAction] = useActionState(createAndCategorizeDonation, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  const hasSavedRef = useRef(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [dateCooked, setDateCooked] = useState<Date>();
   const [pickupTimeStart, setPickupTimeStart] = useState<Date>();
   const [pickupTimeEnd, setPickupTimeEnd] = useState<Date>();
+  const { user, loading: userLoading } = useCurrentUser();
+  const { toast } = useToast();
   
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -99,11 +105,59 @@ export function DonationForm() {
     setPickupTimeEnd(undefined);
     const blankForm = new FormData();
     formAction(blankForm);
+    hasSavedRef.current = false;
   };
 
+  useEffect(() => {
+    const run = async () => {
+      if (!state.message.includes("successfully") || !state.result) return;
+      if (hasSavedRef.current) return;
+      if (userLoading) return;
+      if (!user) {
+        toast({
+          title: "Please log in",
+          description: "You need to be logged in to save a donation.",
+          variant: "destructive",
+        });
+        return;
+      }
 
- if (state.message.includes("successfully") && state.result) {
-    const style = categoryStyles[state.result.category] || categoryStyles.Edible;
+      try {
+        const resolvedPhotoDataUri = photoPreview || state.result.donation.photoDataUri;
+        if (!resolvedPhotoDataUri) {
+          throw new Error("Missing photo data. Please re-upload the image and try again.");
+        }
+        hasSavedRef.current = true;
+        await createDonationWithPhotoDataUri({
+          donor: user,
+          foodType: state.result.donation.foodType,
+          quantity: state.result.donation.quantity,
+          storageCondition: state.result.donation.storageCondition,
+          pickupTime: state.result.donation.pickupTime,
+          address: "Not provided",
+          photoDataUri: resolvedPhotoDataUri,
+          category: state.result.category,
+          imageHint: "donation photo",
+        });
+        toast({ title: "Donation saved", description: "Your donation is now live on the dashboard." });
+      } catch (e: any) {
+        hasSavedRef.current = false;
+        toast({
+          title: "Failed to save donation",
+          description: e?.message ?? "Please try again.",
+          variant: "destructive",
+        });
+      }
+    };
+    void run();
+  }, [photoPreview, state.message, state.result, user, userLoading, toast]);
+
+
+  if (state.message.includes("successfully") && state.result) {
+    const categoryKey = (
+      state.result.category in categoryStyles ? state.result.category : "Edible"
+    ) as keyof typeof categoryStyles;
+    const style = categoryStyles[categoryKey];
     return (
       <div className="space-y-4">
         <Alert>

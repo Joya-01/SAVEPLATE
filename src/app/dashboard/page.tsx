@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import {
   Tabs,
   TabsContent,
@@ -23,39 +23,70 @@ import DonationsMap from './donations-map';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import { DonationForm } from './donate/donation-form';
-import { donations as initialDonations } from '@/lib/placeholder-data';
-import type { Donation } from '@/lib/types';
+import type { Donation, User } from '@/lib/types';
 import { ClaimDialog } from '@/components/donations/claim-dialog';
 import { PickupDialog } from '@/components/donations/pickup-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useDonations } from '@/hooks/use-donations';
+import { claimDonation, schedulePickup } from '@/lib/donations';
+import { useRouter } from 'next/navigation';
+import { ExpiryAlert } from '@/components/dashboard/expiry-alert';
 
 export default function DashboardPage() {
-  const user = useCurrentUser();
+  const router = useRouter();
+  const { user, loading: userLoading } = useCurrentUser();
   const { toast } = useToast();
-  const [donations, setDonations] = useState<Donation[]>(initialDonations);
+  const { donations } = useDonations();
   const [claimingDonation, setClaimingDonation] = useState<Donation | null>(null);
   const [pickupDonation, setPickupDonation] = useState<Donation | null>(null);
+  const fallbackDonor: User = {
+    id: 'anonymous-donor',
+    name: 'Anonymous Donor',
+    email: '',
+    avatarUrl: '',
+    role: 'donor',
+  };
+  const normalizedDonations = donations.map((donation) => ({
+    ...donation,
+    donor: donation?.donor ?? fallbackDonor,
+  }));
+  const freshnessWindowMs = 48 * 60 * 60 * 1000;
+  const urgentDonations = normalizedDonations.filter((donation) => {
+    if (donation.status === "completed") return false;
+    return Date.now() - donation.createdAt.getTime() > freshnessWindowMs;
+  });
   
-  const handleClaimSubmit = (donation: Donation, address: string) => {
-    setDonations(prev => prev.map(d => d.id === donation.id ? {...d, status: 'claimed', claimedBy: user, destinationAddress: address} : d));
+  useEffect(() => {
+    if (!userLoading && !user) {
+      router.replace('/login');
+    }
+  }, [router, user, userLoading]);
+
+  const handleClaimSubmit = async (donation: Donation, address: string) => {
+    if (!user) return;
+    await claimDonation(donation.id, user, address);
     setClaimingDonation(null);
     toast({
-        title: "Donation Claimed!",
-        description: `You have successfully claimed "${donation.foodType}".`,
+      title: "Donation Claimed!",
+      description: `You have successfully claimed "${donation.foodType}".`,
     });
-  }
+  };
   
-  const handlePickupSubmit = (donation: Donation) => {
-    setDonations(prev => prev.map(d => d.id === donation.id ? {...d, pickedUpBy: user} : d));
+  const handlePickupSubmit = async (donation: Donation) => {
+    if (!user) return;
+    await schedulePickup(donation.id, user);
     setPickupDonation(null);
-     toast({
-        title: "Pickup Scheduled!",
-        description: `You are scheduled to pick up "${donation.foodType}".`,
+    toast({
+      title: "Pickup Scheduled!",
+      description: `You are scheduled to pick up "${donation.foodType}".`,
     });
-  }
+  };
+
+  if (!userLoading && !user) return null;
 
   return (
-    <Tabs defaultValue="list" className="h-full flex flex-col">
+    <Tabs defaultValue="list" className="h-full flex flex-col gap-4">
+      <ExpiryAlert donations={urgentDonations} />
       <div className="flex items-center">
         <TabsList>
           <TabsTrigger value="list">
@@ -68,7 +99,7 @@ export default function DashboardPage() {
           </TabsTrigger>
         </TabsList>
         <div className="ml-auto flex items-center gap-2">
-          {user.role === 'donor' && (
+          {user?.role === 'donor' && (
             <Dialog>
               <DialogTrigger asChild>
                 <Button>
@@ -91,14 +122,14 @@ export default function DashboardPage() {
         </div>
       </div>
       <TabsContent value="list" className="flex-1 mt-4">
-        <DonationsList donations={donations} onClaim={setClaimingDonation} onSchedulePickup={setPickupDonation} />
+        <DonationsList donations={normalizedDonations} onClaim={setClaimingDonation} onSchedulePickup={setPickupDonation} />
       </TabsContent>
       <TabsContent
         value="map"
         className="flex-1 rounded-lg overflow-hidden relative mt-4"
       >
         <Suspense fallback={<Skeleton className="w-full h-full" />}>
-          <DonationsMap donations={donations} />
+          <DonationsMap donations={normalizedDonations} />
         </Suspense>
       </TabsContent>
 

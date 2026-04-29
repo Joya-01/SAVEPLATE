@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   Card,
@@ -26,25 +26,35 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { donations } from "@/lib/placeholder-data";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { FileCheck, Heart, Users, MapPin, Clock, Tag, Package, Archive } from "lucide-react";
 import type { Donation } from "@/lib/types";
 import { MapWithMarker } from "@/components/donations/map-with-marker";
+import { useDonations } from "@/hooks/use-donations";
+import { useRouter } from "next/navigation";
 
 export default function MyClaimsPage() {
-  const currentUser = useCurrentUser();
-  const myClaims = donations.filter(
-    (d) => d.claimedBy?.id === currentUser.id
-  );
-
+  const router = useRouter();
+  const { user: currentUser, loading } = useCurrentUser();
+  const { donations } = useDonations();
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
+  const myClaims = donations.filter((d) => d.claimedBy?.id === currentUser?.id);
+
+  useEffect(() => {
+    if (!loading && !currentUser) router.replace("/login");
+  }, [currentUser, loading, router]);
+
+  if (!loading && !currentUser) return null;
 
   const totalClaims = myClaims.length;
   const mealsReceived = totalClaims * 15; // Mock calculation
-  const uniqueDonors = new Set(myClaims.map(d => d.donor.id)).size;
+  const uniqueDonors = new Set(
+    myClaims
+      .map((d) => d.donor?.id)
+      .filter((id): id is string => Boolean(id))
+  ).size;
 
 
   return (
@@ -103,12 +113,12 @@ export default function MyClaimsPage() {
             <TableBody>
               {myClaims.map((donation) => (
                 <TableRow key={donation.id}>
-                  <TableCell className="font-medium">{donation.foodType}</TableCell>
-                  <TableCell>{donation.donor.name}</TableCell>
+                  <TableCell className="font-medium">{donation.foodType || "Donation item"}</TableCell>
+                  <TableCell>{donation.donor?.name || "Anonymous Donor"}</TableCell>
                   <TableCell>{format(donation.createdAt, "PPP")}</TableCell>
                   <TableCell>
                     <Badge variant={donation.status === "completed" ? "default" : "secondary"}>
-                      {donation.status === "claimed" ? "Awaiting Pickup" : donation.status}
+                      {(donation.status ?? "available") === "claimed" ? "Awaiting Pickup" : donation.status ?? "available"}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -125,32 +135,45 @@ export default function MyClaimsPage() {
        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         {selectedDonation && (
           <>
+            {(() => {
+              const imageUrl = typeof selectedDonation.imageUrl === "string" ? selectedDonation.imageUrl.trim() : "";
+              const foodType = typeof selectedDonation.foodType === "string" && selectedDonation.foodType.trim() ? selectedDonation.foodType : "Donation item";
+              const donorName = selectedDonation.donor?.name || "Anonymous Donor";
+              const donationStatus = selectedDonation.status ?? "available";
+              return (
+                <>
             <DialogHeader>
-              <DialogTitle>{selectedDonation.foodType}</DialogTitle>
+              <DialogTitle>{foodType}</DialogTitle>
             </DialogHeader>
             <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                      <div className="relative h-64 w-full rounded-md overflow-hidden border">
-                        <Image
-                            src={selectedDonation.imageUrl}
-                            alt={selectedDonation.foodType}
-                            fill
-                            className="object-cover"
-                        />
+                        {imageUrl ? (
+                          <Image
+                              src={imageUrl}
+                              alt={foodType}
+                              fill
+                              className="object-cover"
+                          />
+                        ) : (
+                          <div className="h-full w-full bg-muted flex items-center justify-center text-sm text-muted-foreground">
+                            No image available
+                          </div>
+                        )}
                     </div>
                     <div>
                         <h3 className="font-semibold mb-2">Donor Information</h3>
                         <p className="text-sm text-muted-foreground">
-                            <strong>Name:</strong> {selectedDonation.donor.name}
+                            <strong>Name:</strong> {donorName}
                         </p>
                     </div>
                     <div>
                         <h3 className="font-semibold mb-2">Donation Details</h3>
-                         <p className="text-sm text-muted-foreground flex items-center gap-2 mb-1"><Tag className="w-4 h-4" /><strong>Category:</strong> <Badge variant="outline">{selectedDonation.category}</Badge></p>
+                        <div className="text-sm text-muted-foreground flex items-center gap-2 mb-1"><Tag className="w-4 h-4" /><strong>Category:</strong> <Badge variant="outline">{selectedDonation.category}</Badge></div>
                         <p className="text-sm text-muted-foreground flex items-center gap-2 mb-1"><Package className="w-4 h-4" /><strong>Quantity:</strong> {selectedDonation.quantity}</p>
                         <p className="text-sm text-muted-foreground flex items-center gap-2 mb-1"><Archive className="w-4 h-4" /><strong>Storage:</strong> {selectedDonation.storageCondition}</p>
                         <p className="text-sm text-muted-foreground flex items-center gap-2 mb-1"><Clock className="w-4 h-4" /><strong>Pickup Window:</strong> {selectedDonation.pickupTime}</p>
-                        <p className="text-sm text-muted-foreground"><strong>Status:</strong> <Badge variant={selectedDonation.status === "completed" ? "default" : "secondary"}>{selectedDonation.status}</Badge></p>
+                        <div className="text-sm text-muted-foreground"><strong>Status:</strong> <Badge variant={donationStatus === "completed" ? "default" : "secondary"}>{donationStatus}</Badge></div>
                     </div>
                 </div>
                 <div className="space-y-4">
@@ -169,6 +192,9 @@ export default function MyClaimsPage() {
                     </Button>
                 </div>
             </div>
+                </>
+              );
+            })()}
           </>
         )}
       </DialogContent>

@@ -19,13 +19,55 @@ const FormSchema = z.object({
 
 export type FormState = {
   message: string;
-  result?: CategorizeDonationOutput & { title: string };
+  result?: (CategorizeDonationOutput & {
+    title: string;
+    donation: CategorizeDonationInput & { pickupTime: string };
+    donationId?: string;
+  });
   errors?: {
     [key: string]: string[];
   };
 };
 
-export async function createAndCategorizeDonation(
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientAiError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: number; status?: string; originalMessage?: string; message?: string };
+  const msg = `${err.originalMessage ?? ""} ${err.message ?? ""}`.toLowerCase();
+  return err.code === 503 || err.status === "UNAVAILABLE" || msg.includes("503") || msg.includes("unavailable");
+}
+
+async function categorizeWithRetry(input: CategorizeDonationInput): Promise<CategorizeDonationOutput> {
+  const backoffsMs = [500, 1200];
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= backoffsMs.length; attempt++) {
+    try {
+      return await categorizeDonation(input);
+    } catch (error) {
+      lastError = error;
+      if (!isTransientAiError(error) || attempt === backoffsMs.length) break;
+      await sleep(backoffsMs[attempt]);
+    }
+  }
+  throw lastError;
+}
+
+function fallbackCategorization(input: CategorizeDonationInput): CategorizeDonationOutput {
+  const text = `${input.foodType} ${input.storageCondition} ${input.additionalDetails ?? ""}`.toLowerCase();
+  if (text.includes("waste") || text.includes("spoiled") || text.includes("rotten") || text.includes("compost")) {
+    return { category: "Compost", reason: "Fallback categorization: donation details indicate non-edible/compostable food." };
+  }
+  if (text.includes("dry") || text.includes("packaged") || text.includes("uncooked")) {
+    return { category: "Usable", reason: "Fallback categorization: donation appears usable but edibility could not be verified while AI service was unavailable." };
+  }
+  return { category: "Edible", reason: "Fallback categorization: marked as edible by default while AI service was temporarily unavailable." };
+}
+
+export async function createDonation(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
@@ -56,13 +98,21 @@ export async function createAndCategorizeDonation(
   };
 
   try {
-    const result = await categorizeDonation(donationInput);
+    let result: CategorizeDonationOutput;
+    try {
+      result = await categorizeWithRetry(donationInput);
+    } catch (error) {
+      if (!isTransientAiError(error)) throw error;
+      console.warn("AI categorization unavailable, using fallback categorization.");
+      result = fallbackCategorization(donationInput);
+    }
     
     return {
       message: "Donation categorized successfully!",
       result: {
         ...result,
         title: donationInput.donationTitle,
+        donation: donationInput,
       }
     };
   } catch (error) {
@@ -72,3 +122,6 @@ export async function createAndCategorizeDonation(
     };
   }
 }
+
+// Backwards-compatible name used by the client form.
+export const createAndCategorizeDonation = createDonation;

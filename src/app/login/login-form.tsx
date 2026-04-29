@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -41,19 +44,48 @@ export function LoginForm() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     if (isSignUp && !values.role) {
       form.setError("role", { message: "Please select a role." });
       return;
     }
-    
-    toast({
-      title: "Success!",
-      description: isSignUp
-        ? `Welcome, ${values.email}! Your account has been created as a ${values.role}.`
-        : `Welcome back, ${values.email}!`,
-    });
-    router.push("/dashboard");
+
+    try {
+      if (isSignUp) {
+        const cred = await createUserWithEmailAndPassword(auth, values.email, values.password);
+        const name = values.email.split("@")[0] ?? "User";
+        const avatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}`;
+        await setDoc(doc(db, "users", cred.user.uid), {
+          email: values.email,
+          name,
+          avatarUrl,
+          role: values.role,
+          createdAt: serverTimestamp(),
+        });
+        toast({
+          title: "Account created!",
+          description: `Welcome, ${values.email}.`,
+        });
+      } else {
+        await signInWithEmailAndPassword(auth, values.email, values.password);
+        toast({
+          title: "Welcome back!",
+          description: values.email,
+        });
+      }
+
+      router.push("/dashboard");
+    } catch (e: any) {
+      const code = typeof e?.code === "string" ? e.code : "";
+      toast({
+        title: "Authentication failed",
+        description:
+          code === "auth/configuration-not-found"
+            ? "Firebase Auth config not found. Double-check NEXT_PUBLIC_FIREBASE_* values in .env.local, restart the dev server, and ensure Email/Password sign-in is enabled in Firebase Console."
+            : e?.message ?? "Please try again.",
+        variant: "destructive",
+      });
+    }
   }
 
   const roleOptions = [

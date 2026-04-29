@@ -14,7 +14,9 @@ type CreatePostFormProps = {
 };
 
 export function CreatePostForm({ onPostCreated }: CreatePostFormProps) {
-  const currentUser = useCurrentUser();
+  const { user: currentUser, loading } = useCurrentUser();
+  const currentUserName = currentUser?.name?.trim() || "User";
+  const currentUserAvatar = currentUser?.avatarUrl?.trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUserName)}&background=e5e7eb&color=374151`;
   const [content, setContent] = useState('');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,8 +53,8 @@ export function CreatePostForm({ onPostCreated }: CreatePostFormProps) {
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
           <Avatar>
-            <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />
-            <AvatarFallback>{currentUser.name.charAt(0)}</AvatarFallback>
+            <AvatarImage src={currentUserAvatar} alt={currentUserName} />
+            <AvatarFallback>{currentUserName.charAt(0)}</AvatarFallback>
           </Avatar>
           <div className="w-full space-y-2">
             <Textarea
@@ -60,6 +62,7 @@ export function CreatePostForm({ onPostCreated }: CreatePostFormProps) {
               className="w-full"
               value={content}
               onChange={(e) => setContent(e.target.value)}
+              disabled={loading || !currentUser}
             />
             {imagePreview && (
               <div className="relative w-full aspect-video rounded-md overflow-hidden">
@@ -89,7 +92,9 @@ export function CreatePostForm({ onPostCreated }: CreatePostFormProps) {
                     accept="image/*"
                     onChange={handleImageChange}
                 />
-              <Button onClick={handleSubmit} disabled={!content && !imagePreview}>Post Update</Button>
+              <Button onClick={handleSubmit} disabled={loading || !currentUser || (!content && !imagePreview)}>
+                Post Update
+              </Button>
             </div>
           </div>
         </div>

@@ -9,6 +9,8 @@ import {
   Truck,
   Medal,
   Users,
+  ChefHat,
+  Zap,
 } from "lucide-react";
 import { Icons } from "@/components/icons";
 
@@ -25,6 +27,8 @@ const allRoleLinks = [
     { href: "/dashboard/my-donations", label: "My Donations", icon: PackageIcon },
     { href: "/dashboard/my-claims", label: "My Claims", icon: FileCheck },
     { href: "/dashboard/my-pickups", label: "My Pickups", icon: Truck },
+    { href: "/dashboard/flash-deals", label: "Flash Deals", icon: Zap },
+    { href: "/dashboard/ai-chef", label: "AI Smart Chef", icon: ChefHat },
 ];
 
 const bottomLinks = [
@@ -42,7 +46,7 @@ export function DashboardNav() {
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary"
         >
           <Icons.logo className="h-6 w-6 text-primary" />
-          <span className="font-bold text-lg font-headline">Waste2Worth</span>
+          <span className="font-bold text-lg font-headline">SavePlate</span>
         </Link>
       {allLinks.map(({ href, label, icon: Icon }) => (
         <Link

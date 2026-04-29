@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { APIProvider, Map, AdvancedMarker, Pin, InfoWindow } from "@vis.gl/react-google-maps";
-import { donations } from "@/lib/placeholder-data";
 import type { Donation } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +14,7 @@ const getDonationPosition = (donationId: string) => {
   };
 };
 
-export default function DonationsMap() {
+export default function DonationsMap({ donations }: { donations: Donation[] }) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
 

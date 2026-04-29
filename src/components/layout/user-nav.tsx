@@ -12,17 +12,25 @@ import {
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { CreditCard, LogOut, Settings, User as UserIcon } from "lucide-react";
 import Link from 'next/link';
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useRouter } from "next/navigation";
 
 export function UserNav() {
-  const user = useCurrentUser();
+  const router = useRouter();
+  const { user, loading } = useCurrentUser();
+
+  if (loading || !user) return null;
+  const userName = user.name?.trim() || "User";
+  const avatarUrl = user.avatarUrl?.trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=e5e7eb&color=374151`;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-9 w-9">
-            <AvatarImage src={user.avatarUrl} alt={user.name} />
-            <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+            <AvatarImage src={avatarUrl} alt={userName} />
+            <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
@@ -47,11 +55,14 @@ export function UserNav() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/">
-            <LogOut className="mr-2 h-4 w-4" />
-            <span>Log out</span>
-          </Link>
+        <DropdownMenuItem
+          onClick={async () => {
+            await signOut(auth);
+            router.push("/login");
+          }}
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>Log out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

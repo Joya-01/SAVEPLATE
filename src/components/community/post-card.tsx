@@ -14,15 +14,18 @@ type PostCardProps = {
 };
 
 export function PostCard({ post, onLike, onComment }: PostCardProps) {
+  const authorName = post.author?.name?.trim() || "Community User";
+  const authorAvatar = post.author?.avatarUrl?.trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=e5e7eb&color=374151`;
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center gap-4">
         <Avatar>
-          <AvatarImage src={post.author.avatarUrl} alt={post.author.name} />
-          <AvatarFallback>{post.author.name.charAt(0)}</AvatarFallback>
+          <AvatarImage src={authorAvatar} alt={authorName} />
+          <AvatarFallback>{authorName.charAt(0)}</AvatarFallback>
         </Avatar>
         <div className="grid gap-1">
-          <p className="font-semibold">{post.author.name}</p>
+          <p className="font-semibold">{authorName}</p>
           <p className="text-sm text-muted-foreground">
             {formatDistanceToNow(post.createdAt, { addSuffix: true })}
           </p>

@@ -1,15 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PostCard } from "@/components/community/post-card";
 import { CreatePostForm } from "@/components/community/create-post-form";
 import { communityPosts as initialCommunityPosts } from "@/lib/placeholder-data";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { CommunityPost } from '@/lib/types';
+import { useRouter } from 'next/navigation';
 
 export default function CommunityPage() {
-    const currentUser = useCurrentUser();
+    const router = useRouter();
+    const { user: currentUser, loading } = useCurrentUser();
     const [posts, setPosts] = useState<CommunityPost[]>(initialCommunityPosts);
+
+    useEffect(() => {
+        if (!loading && !currentUser) router.replace('/login');
+    }, [currentUser, loading, router]);
+
+    if (!loading && !currentUser) return null;
 
     const handleLike = (postId: string) => {
         setPosts(posts.map(p => p.id === postId ? {...p, likes: p.likes + 1} : p));
@@ -20,6 +28,7 @@ export default function CommunityPage() {
     }
 
     const handlePostCreated = (newPost: { content: string; imageUrl?: string }) => {
+        if (!currentUser) return;
         const post: CommunityPost = {
             id: `post_${crypto.randomUUID()}`,
             author: currentUser,
