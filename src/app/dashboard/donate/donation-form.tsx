@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Upload, Loader2, AlertCircle, Sparkles, RefreshCcw, Leaf } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -134,17 +134,18 @@ export function DonationForm() {
           quantity: state.result.donation.quantity,
           storageCondition: state.result.donation.storageCondition,
           pickupTime: state.result.donation.pickupTime,
-          address: "Not provided",
+          address: state.result.donation.address,
           photoDataUri: resolvedPhotoDataUri,
           category: state.result.category,
           imageHint: "donation photo",
         });
         toast({ title: "Donation saved", description: "Your donation is now live on the dashboard." });
-      } catch (e: any) {
+      } catch (e: unknown) {
         hasSavedRef.current = false;
+        const description = e instanceof Error ? e.message : "Please try again.";
         toast({
           title: "Failed to save donation",
-          description: e?.message ?? "Please try again.",
+          description,
           variant: "destructive",
         });
       }
@@ -178,7 +179,7 @@ export function DonationForm() {
             </CardHeader>
             <CardContent className="p-4 pt-0">
                 <p className="text-sm text-muted-foreground font-semibold">AI Reasoning:</p>
-                <p className="text-sm text-foreground italic">"{state.result.reason}"</p>
+                <p className="text-sm text-foreground italic">&quot;{state.result.reason}&quot;</p>
             </CardContent>
         </Card>
 
@@ -261,6 +262,11 @@ export function DonationForm() {
                 </SelectContent>
             </Select>
           </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="address">Pickup Address</Label>
+        <Input id="address" name="address" placeholder="e.g., Sector 21, Noida" required />
       </div>
 
         <div className="space-y-2">

@@ -10,6 +10,7 @@ const FormSchema = z.object({
   foodType: z.string().min(1, 'Food type is required'),
   dateCooked: z.string().optional(),
   quantity: z.string().min(1, 'Quantity is required'),
+  address: z.string().min(1, 'Pickup address is required'),
   storageCondition: z.string().min(1, 'Storage condition is required'),
   pickupTimeStart: z.string().min(1, 'Pickup start date is required'),
   pickupTimeEnd: z.string().min(1, 'Pickup deadline is required'),
@@ -21,7 +22,7 @@ export type FormState = {
   message: string;
   result?: (CategorizeDonationOutput & {
     title: string;
-    donation: CategorizeDonationInput & { pickupTime: string };
+    donation: CategorizeDonationInput & { pickupTime: string; address: string };
     donationId?: string;
   });
   errors?: {
@@ -86,7 +87,7 @@ export async function createDonation(
     };
   }
   
-  const { pickupTimeStart, pickupTimeEnd, ...restOfData } = validatedFields.data;
+  const { pickupTimeStart, pickupTimeEnd, address, ...restOfData } = validatedFields.data;
   
   const formattedStart = format(new Date(pickupTimeStart), "PPP");
   const formattedEnd = format(new Date(pickupTimeEnd), "PPP");
@@ -97,30 +98,25 @@ export async function createDonation(
     pickupTime,
   };
 
+  let result: CategorizeDonationOutput;
   try {
-    let result: CategorizeDonationOutput;
-    try {
-      result = await categorizeWithRetry(donationInput);
-    } catch (error) {
-      if (!isTransientAiError(error)) throw error;
-      console.warn("AI categorization unavailable, using fallback categorization.");
-      result = fallbackCategorization(donationInput);
-    }
-    
-    return {
-      message: "Donation categorized successfully!",
-      result: {
-        ...result,
-        title: donationInput.donationTitle,
-        donation: donationInput,
-      }
-    };
+    result = await categorizeWithRetry(donationInput);
   } catch (error) {
-    console.error("AI categorization failed:", error);
-    return {
-      message: "An error occurred during AI categorization. Please try again.",
-    };
+    console.warn("AI categorization failed, using fallback categorization.", error);
+    result = fallbackCategorization(donationInput);
   }
+
+  return {
+    message: "Donation categorized successfully!",
+    result: {
+      ...result,
+      title: donationInput.donationTitle,
+      donation: {
+        ...donationInput,
+        address,
+      },
+    }
+  };
 }
 
 // Backwards-compatible name used by the client form.

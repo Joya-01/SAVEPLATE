@@ -7,8 +7,8 @@ import { APIProvider, Map, AdvancedMarker, Pin } from "@vis.gl/react-google-maps
 const getDonationPosition = (donationId: string) => {
   const hash = donationId.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return {
-    lat: 34.052235 + (hash % 100) * 0.001,
-    lng: -118.243683 + (hash % 100) * 0.001,
+    lat: 28.6139 + (hash % 100) * 0.001,
+    lng: 77.209 + (hash % 100) * 0.001,
   };
 };
 
